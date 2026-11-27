@@ -1,0 +1,83 @@
+# Tooling config only — dependencies stay in requirements files so the
+# Dockerfile can install them without a build backend.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [
+    "*/migrations/*",
+    "DockerData",
+    "local_docs",
+    "staticfiles",
+    "static",
+    "media",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes (undefined names, unused imports)
+    "I",    # isort (import ordering)
+    "B",    # flake8-bugbear (likely bugs)
+    "UP",   # pyupgrade (outdated syntax)
+    "DJ",   # flake8-django
+    "T20",  # flake8-print — bans print(), enforcing rules/security.md
+    "C4",   # comprehensions
+]
+ignore = [
+    "E501",  # line length is handled by the formatter
+    "B008",  # function call in default arg — common and safe in DRF/Django
+
+    # --- Documented debt, not permanent policy -------------------------------
+    # Each of these has real remaining violations. They are silenced so CI is
+    # green on a known-good baseline; remove an entry and fix its hits as a
+    # focused follow-up. Counts as of the 2026-08 audit.
+    "B904",   # 29 hits: `raise X` inside `except` without `from` (loses __cause__)
+    "DJ001",  # 13 hits: null=True on CharField/TextField — fixing needs migrations
+    "DJ012",  #  5 hits: model body ordering (cosmetic)
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Settings legitimately builds config conditionally and re-exports names.
+"config/settings.py" = ["F405", "F403"]
+# Test settings re-export application settings wholesale, and must set env vars
+# before importing them — see the module docstring.
+"config/settings_test.py" = ["F405", "F403", "F401", "E402"]
+# Package re-export modules: star-imports and unused imports ARE the interface.
+"**/__init__.py" = ["F401", "F403", "F405"]
+# Management commands print to stdout by design (that is their output channel).
+"**/management/commands/*.py" = ["T20"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pytest.ini_options]
+# Passed as --ds in addopts below, NOT set here: pytest-django reads the
+# DJANGO_SETTINGS_MODULE *environment variable* in preference to this ini key,
+# and deploy/env/.env.dev.sample ships DJANGO_SETTINGS_MODULE=config.settings —
+# so an ini value is silently ignored for anyone with a .env. Only the command
+# line outranks the environment.
+python_files = ["test_*.py", "*_test.py"]
+testpaths = [
+    "user",
+    "geodata",
+    "activity_log",
+    "document",
+    "common",
+    "siteinfo",
+    "tenancy",
+    "showcase",
+]
+addopts = [
+    # Test settings, not config.settings: the suite must run with the profilers
+    # off or django-silk's leaked thread-local doubles query counts. See
+    # config/settings_test.py.
+    "--ds=config.settings_test",
+    "--strict-markers",
+    "--reuse-db",       # skip teardown/recreate between runs
+    "-ra",
+]
+filterwarnings = [
+    "error::DeprecationWarning:user.*",
+    "error::DeprecationWarning:common.*",
+]

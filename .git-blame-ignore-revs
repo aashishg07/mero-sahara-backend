@@ -1,0 +1,17 @@
+# Commits that changed formatting only, never behaviour.
+# git blame skips these so lines are attributed to the change that actually
+# wrote them rather than to a bulk reformat.
+#
+# Enable locally (GitHub and GitLab honour this file automatically):
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# Add a revision here whenever you land a formatting-only commit.
+
+# style: apply ruff autofixes across the codebase
+c5bccfbcbacdcda482ea8855c8b12c9a26663796
+
+# style: apply ruff format across the codebase
+c993504bb6bc207202ba82ac36d195ce8ae55643
+
+# style: ruff format three files that had drifted
+d77e1fc88e0706e4bbd0148f4270271266ce8ea8

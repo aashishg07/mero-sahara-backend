@@ -1,0 +1,13 @@
+Hello {{ user_title }},
+
+Thanks for registering with {{ app_name }}. Confirm your email address to
+activate your account and sign in:
+
+{{ activation_link }}
+
+This link can only be used once. If you didn't create this account, you can
+safely ignore this email.
+
+--
+{{ org_name }}
+(c) {{ current_year }} {{ org_name }}. All rights reserved.

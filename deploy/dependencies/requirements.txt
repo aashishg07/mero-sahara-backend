@@ -1,0 +1,61 @@
+# Runtime dependencies (production).
+# Single source of truth — root requirements.txt includes this file.
+# Dev/test tooling lives in requirements-dev.txt.
+#
+# Versions audited 2026-08-11. All pins are exact for reproducible builds;
+# bump deliberately and re-run the test suite.
+
+# --- Framework ---
+# Django 5.2 is the current LTS: security + data-loss fixes until April 2028.
+# Chosen over the 6.0 line (a regular release, EOL ~Apr 2027) because projects
+# cloned from this boilerplate live for years and should not need a framework
+# upgrade to keep receiving patches.
+# 5.2.17 carries the Aug 2026 security release; keep this on the newest 5.2.x.
+# NOTE: DRF 3.18 and django-filter 26.1 both require Django>=5.2, so 5.2 is the
+# floor here — do not downgrade Django without also pinning those back.
+Django==5.2.17
+djangorestframework==3.18.0
+djangorestframework-simplejwt==5.5.1
+djangorestframework-dataclasses==1.4.0
+
+# --- Database ---
+psycopg2-binary==2.9.12
+
+# --- API docs ---
+drf-yasg==1.21.15
+
+# --- Filtering / CORS ---
+django-filter==26.1
+django-cors-headers==4.9.0
+
+# --- Storage (S3 / MinIO) ---
+django-storages==1.14.6
+boto3==1.43.68
+botocore==1.43.68
+
+# --- Images ---
+pillow==12.3.0
+
+# --- Upload type detection ---
+# Reads magic bytes so an upload's real type is checked instead of the
+# client-supplied Content-Type header. Pure Python on purpose: python-magic
+# would drag libmagic1 into the Docker image and into every fork.
+filetype==1.2.0
+
+# --- Async tasks ---
+celery==5.6.3
+django-celery-beat==2.9.0
+# Capped at <6.5 by kombu (celery's broker lib): redis 8.x breaks celery.
+redis==6.4.0
+
+# --- WSGI server ---
+uwsgi==2.0.31
+
+# Removed in the 2026-08 audit:
+#   asgiref, sqlparse  - transitive Django deps; pinning them here only
+#                        creates upgrade conflicts.
+#   coreapi            - unmaintained since 2019, never imported; it is only
+#                        an optional drf-yasg extra.
+#   geopandas          - was used solely by the geodata load_* management
+#                        commands, which this boilerplate no longer ships.
+#   django-debug-toolbar, django-silk - dev-only, moved to requirements-dev.txt.

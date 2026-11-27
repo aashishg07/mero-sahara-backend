@@ -1,0 +1,151 @@
+# =============================================================================
+# SCENARIO 2 — Same domain: backend paths explicit, frontend serves dist/
+# =============================================================================
+#
+# Use when:
+#   Frontend and backend share one domain (yourdomain.com).
+#   Frontend is a pre-built SPA (dist/) copied to the server.
+#   Most common production shape for projects with a single domain.
+#
+# Domain layout (all on yourdomain.com):
+#   /api/...              → Django REST API
+#   /admin/...            → Django admin panel
+#   /<bucket>/...         → MinIO files  ← HARDCODED HERE (see warning below)
+#   /<bucket>/console/... → MinIO web console
+#   /static/...           → Django collectstatic output
+#   /scan-reports/...     → Optional: local directory served directly (ZAP, etc.)
+#   /                     → Frontend SPA (dist/)
+#
+# ⚠ WARNING — bucket name is hardcoded in this file.
+#   In conf.split-domain.sample, the catch-all location / passes everything to
+#   Docker nginx, which renders MINIO_BUCKET_NAME via envsubst. Here, because
+#   location / serves the frontend dist, MinIO paths must be listed explicitly.
+#   If you rename MINIO_BUCKET_NAME in .env you MUST update this file too.
+#
+# Setup:
+#   sudo cp conf.same-domain-dist.sample /etc/nginx/sites-available/myproject.conf
+#   sudo ln -s /etc/nginx/sites-available/myproject.conf /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#   sudo certbot --nginx -d yourdomain.com
+#
+# Required .env entries on the server:
+#   NGINX_EXPOSE_PORT=8883
+#   CORS_ALLOWED_ORIGINS=https://yourdomain.com
+#   CSRF_TRUSTED_ORIGINS=https://yourdomain.com
+#   MINIO_PUBLIC_ENDPOINT=https://yourdomain.com
+#   FRONTEND_URL=https://yourdomain.com
+#   LOGIN_URL=https://yourdomain.com/login/
+#   RESET_PASSWORD_URL=https://yourdomain.com/reset-password/
+#   SET_PASSWORD_URL=https://yourdomain.com/set-password
+# =============================================================================
+
+server {
+    listen 80;
+    server_name yourdomain.com;
+
+    access_log /var/log/nginx/yourdomain.com.access.log;
+    error_log  /var/log/nginx/yourdomain.com.error.log;
+
+    # Must be >= NGINX_MAX_BODY_SIZE in .env (default 55m), which in turn must
+    # exceed DOCUMENT_MAX_FILE_SIZE (default 50 MB). This tier cannot be
+    # rendered by envsubst — it lives outside the repo — so it is the one
+    # number nothing checks for you. Too low and large uploads die here with an
+    # HTML 413, before the API can answer with its own JSON error.
+    client_max_body_size 100M;
+    # Buffer for request body in memory before spilling to disk.
+    # 128k handles most API payloads without disk I/O.
+    client_body_buffer_size 128k;
+
+    gzip on;
+    gzip_vary on;      # Vary: Accept-Encoding header — required for CDN/proxy caching correctness
+    gzip_min_length 1000;
+    gzip_types text/plain text/css application/javascript application/x-javascript
+               text/javascript image/x-icon image/svg+xml application/json;
+
+    # ── Django API + admin ────────────────────────────────────────────────────
+    # Regex location: matches /api or /admin at the start of the path.
+    # Routed to Docker nginx container (NGINX_EXPOSE_PORT) → uWSGI.
+    location ~ ^/(api|admin) {
+        proxy_pass         http://127.0.0.1:8883;   # Docker nginx port
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;  # USE_TRUSTED_PROXY=True must be set in .env
+        proxy_redirect     off;
+        proxy_connect_timeout 120;
+        proxy_send_timeout    120;
+        proxy_read_timeout    120;
+    }
+
+    # ── MinIO bucket + console ────────────────────────────────────────────────
+    # ⚠ Replace 'naxa' with your actual MINIO_BUCKET_NAME value.
+    #   'console' is the MINIO_CONSOLE_PATH_PREFIX value from .env.
+    #   Both are path-styled: /naxa/publicuploads/file.jpg, /naxa/console/...
+    #
+    # These forward to Docker nginx, which proxies to MinIO internally.
+    # Docker nginx handles the internal.minio.redirect alias on the compose
+    # network — this file just needs to route the right paths to it.
+    location ~ ^/(naxa|console)/ {
+        proxy_pass         http://127.0.0.1:8883;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_redirect     off;
+        proxy_connect_timeout 120;
+        proxy_send_timeout    120;
+        proxy_read_timeout    120;
+    }
+
+    # ── Static files (collectstatic output) ───────────────────────────────────
+    # Only needed when STATIC_STORAGE=local (the default).
+    # With local storage, collectstatic writes to /code/static inside Docker,
+    # bind-mounted to ./static on the host. Docker nginx serves it at /static/.
+    #
+    # When STATIC_STORAGE=s3, collectstatic uploads directly to MinIO/S3.
+    # Static files are then served from the bucket path (/<bucket>/static/...),
+    # which is already routed by the MinIO location block above. Remove this
+    # location block entirely when using STATIC_STORAGE=s3 — it is redundant
+    # and adds an unnecessary proxy hop.
+    location /static/ {
+        proxy_pass         http://127.0.0.1:8883;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_redirect     off;
+    }
+
+    # ── Optional: serve a local directory directly ────────────────────────────
+    # Example: ZAP scan reports, Trivy reports, or any files on the host that
+    # should be browsable via the browser without going through Docker.
+    # alias = serve files from this absolute host path for this URL prefix.
+    # Remove this block if not needed.
+    location /scan-reports/ {
+        alias      /srv/Projects/scans/reports/;  # trailing slash on both required
+        autoindex  on;                             # show directory listing
+        autoindex_exact_size off;                  # human-readable sizes (KB/MB)
+        autoindex_localtime  on;                   # show local server time, not UTC
+        expires    30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # ── Frontend SPA (dist/) ──────────────────────────────────────────────────
+    # Catch-all: everything not matched above goes here.
+    # Serves pre-built frontend files directly from the host filesystem —
+    # no Docker, no proxy hop.
+    #
+    # root = absolute path to the frontend build output on this server.
+    # For React/Vite: dist/   For Next.js static export: out/
+    location / {
+        root      /srv/Projects/frontend/dist;
+        index     index.html;
+        # try_files: exact file → directory → fallback to index.html.
+        # Without the fallback, refreshing /dashboard returns 404 because
+        # there is no dashboard file on disk — it is a client-side route.
+        try_files $uri $uri/ /index.html;
+    }
+}

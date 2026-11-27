@@ -1,0 +1,264 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  web:
+    image: ${ECR_REPOSITORY_URL}:${IMAGE_TAG}
+    restart: always
+    logging: *default-logging
+    volumes:
+      - $PROJECT_DIR/static:/code/static
+      - $PROJECT_DIR/media:/code/media
+      - $PROJECT_DIR/logs/:/logs/
+    command: ["uwsgi", "--ini", "uwsgi/uwsgi.prod.ini"]
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    networks:
+      - backend_nw
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1.5G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health/ready/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  db:
+    image: postgis/postgis:15-3.3
+    restart: always
+    logging: *default-logging
+    volumes:
+      - $PROJECT_DIR/postgres_data:/var/lib/postgresql/data/
+    env_file:
+      - .env
+    networks:
+      - backend_nw
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 3G
+        reservations:
+          cpus: "1.0"
+          memory: 1G
+    command:
+      - "postgres"
+      - "-c"
+      - "max_connections=100"
+      - "-c"
+      - "shared_buffers=1GB"
+      - "-c"
+      - "effective_cache_size=3GB"
+      - "-c"
+      - "maintenance_work_mem=256MB"
+      - "-c"
+      - "checkpoint_completion_target=0.9"
+      - "-c"
+      - "wal_buffers=16MB"
+      - "-c"
+      - "default_statistics_target=100"
+      - "-c"
+      - "random_page_cost=1.1"
+      - "-c"
+      - "effective_io_concurrency=200"
+      - "-c"
+      - "work_mem=64MB"
+      - "-c"
+      - "min_wal_size=512MB"
+      - "-c"
+      - "max_wal_size=2GB"
+      - "-c"
+      - "max_worker_processes=4"
+      - "-c"
+      - "max_parallel_workers_per_gather=2"
+      - "-c"
+      - "max_parallel_workers=4"
+      - "-c"
+      - "max_parallel_maintenance_workers=2"
+    shm_size: 1gb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:alpine
+    restart: always
+    logging: *default-logging
+    entrypoint: redis-server --appendonly yes --maxmemory 400mb --maxmemory-policy allkeys-lru
+    volumes:
+      - $PROJECT_DIR/redis_data:/var/lib/redis
+    networks:
+      - backend_nw
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: "docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z"
+    restart: always
+    logging: *default-logging
+    command: server /export --console-address ":9090" --address ":9000"
+    volumes:
+      - $PROJECT_DIR/minio_data:/export
+    env_file:
+      - .env
+    networks:
+      - backend_nw
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+        reservations:
+          cpus: "0.1"
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  createbuckets:
+    image: "docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z"
+    logging: *default-logging
+    entrypoint: >
+      /bin/sh -c "
+      i=0;
+      until mc alias set myminio http://minio:9000 $$MINIO_ACCESS_KEY $$MINIO_SECRET_KEY >/dev/null 2>&1; do
+      i=$$((i+1));
+      if [ $$i -ge 30 ]; then echo 'minio unreachable after 60s' >&2; exit 1; fi;
+      sleep 2;
+      done;
+      mc mb --ignore-existing myminio/$$MINIO_BUCKET_NAME;
+      echo '' | mc pipe myminio/$$MINIO_BUCKET_NAME/publicuploads/.keep;
+      mc anonymous set download myminio/$$MINIO_BUCKET_NAME/publicuploads;
+      exit 0;
+      "
+    env_file:
+      - .env
+    depends_on:
+      minio:
+        condition: service_healthy
+    networks:
+      - backend_nw
+
+  worker:
+    image: ${ECR_REPOSITORY_URL}:${IMAGE_TAG}
+    restart: always
+    logging: *default-logging
+    entrypoint: "celery -A config worker -f /logs/worker.log -l INFO --concurrency 4 --max-memory-per-child 300000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - $PROJECT_DIR/logs/:/logs/
+      - $PROJECT_DIR/media:/code/media
+    env_file:
+      - .env
+    networks:
+      - backend_nw
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1.5G
+        reservations:
+          cpus: "0.5"
+          memory: 512M
+
+  beat:
+    image: ${ECR_REPOSITORY_URL}:${IMAGE_TAG}
+    restart: always
+    logging: *default-logging
+    entrypoint: "celery -A config beat -f /logs/beat.log -l INFO"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - $PROJECT_DIR/logs/:/logs/
+    env_file:
+      - .env
+    networks:
+      - backend_nw
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
+
+  nginx:
+    image: nginx:1.28.0-alpine
+    restart: always
+    logging: *default-logging
+    ports:
+      - ${NGINX_EXPOSE_PORT:-80}:80
+    depends_on:
+      - web
+      - minio
+    env_file:
+      - .env
+    environment:
+      - MINIO_SERVERNAME=${MINIO_PUBLIC_SERVERNAME:-internal.minio.redirect}
+      # Default here as well as in .env: envsubst renders an *empty*
+      # client_max_body_size directive for an unset variable, which nginx then
+      # refuses to start on.
+      - NGINX_MAX_BODY_SIZE=${NGINX_MAX_BODY_SIZE:-55m}
+    volumes:
+      - $PROJECT_DIR/nginx:/etc/nginx/templates
+      - $PROJECT_DIR/static:/code/static
+      - $PROJECT_DIR/media:/code/media
+    networks:
+      backend_nw:
+        aliases:
+          - ${DJANGO_SERVERNAME}
+          - internal.minio.redirect
+    extra_hosts:
+      - "internal.minio.redirect:127.0.0.1"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+        reservations:
+          cpus: "0.1"
+          memory: 64M
+
+networks:
+  backend_nw:
+    driver: bridge

@@ -1,0 +1,37 @@
+# name: Build and Push Image to ECR
+
+# # SAMPLE ONLY — pairs with deploy-ecr-sample.yml. deploy.yml no longer
+# # listens for this workflow's completion, so it no longer runs on push;
+# # dispatch it manually if a fork actually needs the ECR path.
+# on:
+#   workflow_dispatch:
+
+# env:
+#   ECR_REGISTRY: 685797548389.dkr.ecr.ap-south-1.amazonaws.com
+#   ECR_REPOSITORY: naxa-backend-boilerplate
+#   AWS_REGION: ap-south-1
+# jobs:
+#   build:
+#     name: Build and Push
+#     runs-on: self-hosted
+#     outputs:
+#       branch: ${{ steps.extract_branch.outputs.branch }}
+#     steps:
+#       - name: Checkout Code
+#         uses: actions/checkout@v3
+
+#       - name: Extract Branch Name
+#         shell: bash
+#         run: |
+#           echo "branch=${GITHUB_HEAD_REF:-${GITHUB_REF#refs/heads/}}" >> $GITHUB_OUTPUT
+#         id: extract_branch
+
+#       - name: Build and Push Image to ECR
+#         uses: naxa-developers/gh-workflows/.github/actions/build_and_push_w_secure_modules@master
+#         with:
+#           AWS_ACCESS_KEY_ID: ${{ secrets. NAXA_AWS_ACCESS_KEY_ID }}
+#           AWS_SECRET_ACCESS_KEY: ${{ secrets.NAXA_AWS_SECRET_ACCESS_KEY }}
+#           AWS_REGION: ${{ env.AWS_REGION }}
+#           ECR_REGISTRY: ${{ env.ECR_REGISTRY }}
+#           ECR_REPOSITORY: ${{ env.ECR_REPOSITORY }}
+#           BRANCH_NAME: ${{ steps.extract_branch.outputs.branch }}

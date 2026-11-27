@@ -1,0 +1,83 @@
+# =============================================================================
+# DEVELOPMENT + CI DEPENDENCIES  —  NOT installed in the production image
+# =============================================================================
+#
+# This is NOT the application's dependency list. Nothing here ships to a
+# server. It is the tooling a developer (or CI) needs to test, lint and profile
+# the project locally.
+#
+#   Runtime / application deps  ->  deploy/dependencies/requirements.txt
+#                                   (the only list the Dockerfile installs)
+#   Dev + CI tooling            ->  THIS FILE
+#
+# Because the first line below pulls in the runtime list, installing this file
+# alone gives you a complete working dev environment:
+#
+#     pip install -r requirements-dev.txt      # runtime + tooling  (local dev)
+#     pre-commit install                       # once per clone
+#
+# To reproduce exactly what production runs, install the runtime list instead:
+#
+#     pip install -r deploy/dependencies/requirements.txt
+#
+# Adding a dependency? Ask: "does the running application import this?"
+#   yes -> deploy/dependencies/requirements.txt
+#   no  -> here (and say why, in the comment above it)
+#
+# Versions are pinned exactly so every developer and CI run behaves identically.
+# Two pins are duplicated elsewhere on purpose — see the notes below.
+# Versions audited 2026-08-11.
+# =============================================================================
+
+# Runtime dependencies. Keep this first so the tooling below resolves against
+# the same Django/DRF versions the application actually uses.
+-r deploy/dependencies/requirements.txt
+
+
+# --- Tests -------------------------------------------------------------------
+# Configuration (DJANGO_SETTINGS_MODULE, testpaths, --reuse-db) lives in
+# pyproject.toml under [tool.pytest.ini_options], not here.
+#
+# NOTE: the existing test suite is written with Django's APITestCase. Those
+# classes run unmodified under pytest, so pytest is the single runner for
+# everything — do not reintroduce `manage.py test`, it cannot collect the
+# pytest-style tests in document/tests/.
+pytest==9.1.1
+# Django integration for pytest: the `db` fixture, @pytest.mark.django_db,
+# and settings/DB wiring. Without this, tests cannot touch the database.
+pytest-django==4.14.0
+# Coverage reporting. Used by CI (`pytest --cov`); optional locally.
+pytest-cov==7.1.0
+
+
+# --- Lint + format -----------------------------------------------------------
+# Single tool replacing black + isort + flake8. Rules are in pyproject.toml
+# under [tool.ruff]; that config also documents three rule families
+# (B904/DJ001/DJ012) that are deliberately ignored for now.
+#
+# IMPORTANT: this version is duplicated in two other places. Bump all three
+# together or CI and local hooks will disagree about what is clean:
+#   1. .pre-commit-config.yaml   (ruff-pre-commit `rev:`)
+#   2. .github/workflows/ci.yml  (the lint job's `pip install ruff==`)
+ruff==0.16.2
+
+
+# --- Commit hooks ------------------------------------------------------------
+# Runs ruff, whitespace/EOF fixers and secret detection before each commit.
+# Hooks are declared in .pre-commit-config.yaml. Activate once per clone with
+# `pre-commit install`; installing this package alone does nothing.
+# The secret-detection hooks exist because this repo previously shipped a live
+# SMTP app password in settings.py — they are there to stop that recurring.
+pre-commit==4.6.2
+
+
+# --- Profiling / debugging (DEBUG=True only) ---------------------------------
+# Both are gated behind `if DEBUG:` in config/settings.py (INSTALLED_APPS,
+# MIDDLEWARE) and config/urls.py (routes), and are absent from the runtime
+# requirements, so they are neither installed nor reachable in production.
+# django-silk in particular exposes request bodies, headers and SQL — it must
+# never be enabled on a deployed environment.
+#   silk           -> /silk/       SQL + request profiling
+#   debug-toolbar  -> /__debug__/  in-page query/settings inspector
+django-debug-toolbar==6.1.0
+django-silk==5.5.0

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} | NAXA Backend Boilerplate</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.2.0/github-markdown.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f8f9fa;
+        }
+
+        .doc-container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            background-color: white;
+            padding: 3rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1.5rem 0;
+            margin-bottom: 2rem;
+        }
+
+        .breadcrumb {
+            background-color: transparent;
+            margin-bottom: 1rem;
+        }
+
+        .breadcrumb-item a {
+            color: #0d6efd;
+            text-decoration: none;
+        }
+
+        .breadcrumb-item a:hover {
+            text-decoration: underline;
+        }
+
+        /* Override github-markdown-css for light theme */
+        .markdown-body {
+            box-sizing: border-box;
+            min-width: 200px;
+            max-width: 100%;
+            padding: 0;
+            color: #24292f !important;
+            background-color: #ffffff !important;
+        }
+
+        .markdown-body h1,
+        .markdown-body h2,
+        .markdown-body h3,
+        .markdown-body h4,
+        .markdown-body h5,
+        .markdown-body h6 {
+            color: #24292f !important;
+        }
+
+        .markdown-body h1 {
+            border-bottom: 2px solid #d0d7de !important;
+            padding-bottom: 0.5rem;
+            margin-top: 2rem;
+        }
+
+        .markdown-body h2 {
+            border-bottom: 1px solid #d0d7de !important;
+            padding-bottom: 0.3rem;
+            margin-top: 1.5rem;
+        }
+
+        .markdown-body p,
+        .markdown-body li,
+        .markdown-body td,
+        .markdown-body th,
+        .markdown-body div,
+        .markdown-body span {
+            color: #24292f !important;
+        }
+
+        .markdown-body a {
+            color: #0969da !important;
+            text-decoration: none;
+        }
+
+        .markdown-body a:hover {
+            text-decoration: underline;
+        }
+
+        .markdown-body code {
+            background-color: rgba(175, 184, 193, 0.2) !important;
+            color: #24292f !important;
+            padding: 0.2em 0.4em;
+            border-radius: 3px;
+            font-size: 85%;
+        }
+
+        .markdown-body pre {
+            background-color: #f6f8fa !important;
+            color: #24292f !important;
+            padding: 16px;
+            border-radius: 6px;
+            overflow-x: auto;
+        }
+
+        .markdown-body pre code {
+            background-color: transparent !important;
+            color: #24292f !important;
+            padding: 0;
+        }
+
+        .markdown-body table {
+            border-collapse: collapse;
+            width: 100%;
+            background-color: #ffffff !important;
+        }
+
+        .markdown-body table th,
+        .markdown-body table td {
+            border: 1px solid #d0d7de !important;
+            padding: 8px 12px;
+            color: #24292f !important;
+            background-color: #ffffff !important;
+        }
+
+        .markdown-body table th {
+            background-color: #f6f8fa !important;
+            font-weight: 600;
+            color: #24292f !important;
+        }
+
+        .markdown-body table tbody tr {
+            background-color: #ffffff !important;
+        }
+
+        .markdown-body table tbody tr:nth-child(2n) {
+            background-color: #f6f8fa !important;
+        }
+
+        .markdown-body blockquote {
+            border-left: 4px solid #d0d7de;
+            padding-left: 1rem;
+            color: #57606a !important;
+            margin: 1rem 0;
+            background-color: #ffffff !important;
+        }
+
+        .markdown-body blockquote p {
+            color: #57606a !important;
+        }
+
+        .markdown-body hr {
+            border: 0;
+            border-top: 1px solid #d0d7de;
+            margin: 1.5rem 0;
+            background-color: transparent !important;
+        }
+
+        .markdown-body strong,
+        .markdown-body b {
+            color: #24292f !important;
+            font-weight: 600;
+        }
+
+        .markdown-body em,
+        .markdown-body i {
+            color: #24292f !important;
+        }
+
+        .markdown-body ul,
+        .markdown-body ol {
+            color: #24292f !important;
+        }
+
+        .markdown-body ul li,
+        .markdown-body ol li {
+            color: #24292f !important;
+        }
+
+        .markdown-body dl,
+        .markdown-body dt,
+        .markdown-body dd {
+            color: #24292f !important;
+        }
+
+        /* Ensure all possible text containers have proper colors */
+        .markdown-body * {
+            background-color: inherit;
+        }
+
+        .markdown-body section,
+        .markdown-body article,
+        .markdown-body aside {
+            color: #24292f !important;
+            background-color: #ffffff !important;
+        }
+
+        .back-btn {
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 1px solid #e9ecef;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="container">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="/" style="color: white;">Home</a></li>
+                    <li class="breadcrumb-item active text-white" aria-current="page">{{ title }}</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="doc-container">
+            <div id="markdown-content" class="markdown-body"></div>
+
+            <div class="back-btn">
+                <a href="/" class="btn btn-outline-primary">← Back to Home</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Render markdown
+        const markdownContent = {{ content|safe }};
+        document.getElementById('markdown-content').innerHTML = marked.parse(markdownContent);
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

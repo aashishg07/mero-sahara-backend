@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NAXA Backend Boilerplate | Clean Code Architecture</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #0d6efd;
+            --secondary-color: #6c757d;
+            --success-color: #198754;
+            --danger-color: #dc3545;
+            --dark-color: #212529;
+            --light-bg: #f8f9fa;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            color: var(--dark-color);
+            line-height: 1.6;
+        }
+
+        .hero {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4rem 0 3rem;
+            margin-bottom: 3rem;
+        }
+
+        .hero h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            opacity: 0.95;
+        }
+
+        .feature-card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+            height: 100%;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+        }
+
+        .feature-icon {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section-title {
+            font-size: 1.8rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            color: var(--dark-color);
+        }
+
+        .doc-link {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid #e9ecef;
+            transition: all 0.2s;
+            margin-bottom: 0.75rem;
+        }
+
+        .doc-link:hover {
+            background-color: var(--light-bg);
+            border-color: var(--primary-color);
+            transform: translateX(5px);
+        }
+
+        .doc-link h5 {
+            color: var(--primary-color);
+            font-size: 1.1rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .doc-link p {
+            margin: 0;
+            color: var(--secondary-color);
+            font-size: 0.9rem;
+        }
+
+        .code-block {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            padding: 1.5rem;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+
+        .code-block pre {
+            margin: 0;
+            color: #d4d4d4;
+        }
+
+        .quick-link-btn {
+            display: inline-block;
+            padding: 0.75rem 1.5rem;
+            margin: 0.5rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .badge-custom {
+            padding: 0.35rem 0.75rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .response-example {
+            background-color: var(--light-bg);
+            border-left: 4px solid var(--primary-color);
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-radius: 4px;
+        }
+
+        .response-example.error {
+            border-left-color: var(--danger-color);
+        }
+
+        .response-example.success {
+            border-left-color: var(--success-color);
+        }
+
+        footer {
+            background-color: var(--light-bg);
+            padding: 2rem 0;
+            margin-top: 4rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Hero Section -->
+    <div class="hero">
+        <div class="container text-center">
+            <h1>🚀 NAXA Backend Boilerplate</h1>
+            <p class="lead">Clean Code Architecture with Domain Driven Design</p>
+            <div class="mt-4">
+                <a href="/api/docs/" class="btn btn-light btn-lg me-2">📚 API Documentation</a>
+                <a href="/admin/" class="btn btn-outline-light btn-lg">🔐 Admin Panel</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Success Message -->
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <strong>✅ Setup Complete!</strong> Your Django backend is ready. All services are running and configured.
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+
+        <!-- Core Features -->
+        <section class="mb-5">
+            <h2 class="section-title">✨ Core Features</h2>
+            <div class="row g-4">
+                {% for feature in features %}
+                <div class="col-md-6 col-lg-3">
+                    <div class="card feature-card">
+                        <div class="card-body text-center">
+                            <div class="feature-icon">{{ feature.icon }}</div>
+                            <h5 class="card-title">{{ feature.title }}</h5>
+                            <p class="card-text text-muted">{{ feature.description }}</p>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Documentation -->
+        <section class="mb-5">
+            <h2 class="section-title">📖 Documentation</h2>
+            <p class="text-muted mb-3">
+                <small>📁 Click to view documentation in your browser. All files are also available in your project directory.</small>
+            </p>
+            <div class="row">
+                <div class="col-lg-12">
+                    {% for doc in documentation %}
+                    <a href="{% url 'markdown_doc' file_path=doc.path %}" class="doc-link">
+                        <h5>{{ doc.name }}</h5>
+                        <p class="mb-1">{{ doc.description }}</p>
+                        <code class="text-muted" style="font-size: 0.85rem;">{{ doc.path }}</code>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <!-- Email Templates -->
+        <section class="mb-5">
+            <h2 class="section-title">✉️ Email Templates</h2>
+            <p class="text-muted mb-3">
+                <small>Rendered live with your current SiteInfo branding and fabricated sample data — no email is sent, no real user or token is touched.</small>
+            </p>
+            <div class="row">
+                <div class="col-lg-12">
+                    {% for template in email_templates %}
+                    <a href="{% url 'email-template-preview' template_key=template.key %}" class="doc-link" target="_blank">
+                        <h5>{{ template.key }}</h5>
+                        <p class="mb-1">{{ template.description }}</p>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+
+        <!-- API Response Formats -->
+        <section class="mb-5">
+            <h2 class="section-title">📡 API Response Formats</h2>
+
+            <h4 class="mb-3">Success Response</h4>
+            <div class="response-example success">
+                <span class="badge bg-success badge-custom">200 OK</span>
+                <div class="code-block">
+                    <pre>{{ response_formats.success|safe }}</pre>
+                </div>
+            </div>
+
+            <h4 class="mb-3">List Response <small class="text-muted">(every list endpoint)</small></h4>
+            <div class="response-example success">
+                <span class="badge bg-success badge-custom">200 OK</span>
+                <div class="code-block">
+                    <pre>{{ response_formats.list|safe }}</pre>
+                </div>
+            </div>
+
+            <h4 class="mb-3">
+                Lookup Response
+                <small class="text-muted">GET /api/v1/{resource}/lookup/?search=</small>
+            </h4>
+            <div class="response-example success">
+                <span class="badge bg-success badge-custom">200 OK</span>
+                <div class="code-block">
+                    <pre>{{ response_formats.lookup|safe }}</pre>
+                </div>
+                <p class="mt-2 mb-0 text-muted small">
+                    Same envelope as any list, but rows are always
+                    <code>{id, label}</code> &mdash; one generic picker component
+                    works against every resource. Available for users, roles,
+                    organizations, projects and the four geodata layers.
+                </p>
+            </div>
+
+            <h4 class="mb-3">Validation Error Response</h4>
+            <div class="response-example error">
+                <span class="badge bg-danger badge-custom">400 Bad Request</span>
+                <div class="code-block">
+                    <pre>{{ response_formats.validation_error|safe }}</pre>
+                </div>
+            </div>
+
+            <h4 class="mb-3">Authentication Error Response</h4>
+            <div class="response-example error">
+                <span class="badge bg-warning text-dark badge-custom">401 Unauthorized</span>
+                <div class="code-block">
+                    <pre>{{ response_formats.authentication_error|safe }}</pre>
+                </div>
+            </div>
+
+            <h4 class="mb-3">Permission Error Response</h4>
+            <div class="response-example error">
+                <span class="badge bg-warning text-dark badge-custom">403 Forbidden</span>
+                <div class="code-block">
+                    <pre>{{ response_formats.permission_error|safe }}</pre>
+                </div>
+            </div>
+
+            <h4 class="mb-3">Not Found Response</h4>
+            <div class="response-example error">
+                <span class="badge bg-secondary badge-custom">404 Not Found</span>
+                <div class="code-block">
+                    <pre>{{ response_formats.not_found|safe }}</pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- Quick Links -->
+        <section class="mb-5">
+            <h2 class="section-title">🔗 Quick Links</h2>
+            <div class="text-center">
+                {% for link in quick_links %}
+                <a href="{{ link.url }}" class="quick-link-btn btn btn-outline-primary" target="_blank">
+                    {{ link.name }}
+                    <small class="d-block text-muted" style="font-size: 0.75rem;">{{ link.description }}</small>
+                </a>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Technical Stack -->
+        <section class="mb-5">
+            <h2 class="section-title">⚙️ Technical Stack</h2>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">Backend</h5>
+                            <ul class="list-unstyled">
+                                <li>✓ Django 5.0</li>
+                                <li>✓ Django REST Framework 3.15</li>
+                                <li>✓ Python 3.12+</li>
+                                <li>✓ Simple JWT</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">Database & Cache</h5>
+                            <ul class="list-unstyled">
+                                <li>✓ PostgreSQL 17</li>
+                                <li>✓ Redis 7</li>
+                                <li>✓ Celery (Background Tasks)</li>
+                                <li>✓ pg_trgm (Search)</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <h5 class="card-title">Infrastructure</h5>
+                            <ul class="list-unstyled">
+                                <li>✓ Docker & Docker Compose</li>
+                                <li>✓ AWS S3 Support</li>
+                                <li>✓ Nginx Ready</li>
+                                <li>✓ Automated Setup Scripts</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Getting Started -->
+        <section class="mb-5">
+            <h2 class="section-title">🎯 Getting Started</h2>
+            <div class="alert alert-info">
+                <h5>For New Developers:</h5>
+                <ol>
+                    <li>Explore the <a href="/api/docs/" target="_blank">Swagger API Documentation</a> to understand available endpoints</li>
+                    <li>Read the <strong>Architecture Guide</strong> to understand the Clean Architecture pattern</li>
+                    <li>Review the <strong>Permissions Guide</strong> to learn about the RBAC system</li>
+                    <li>Check out the <strong>user/</strong> module as a reference implementation</li>
+                    <li>Access the <a href="/admin/" target="_blank">Admin Panel</a> with your superuser credentials</li>
+                </ol>
+            </div>
+        </section>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="row">
+                <div class="col-md-6">
+                    <p class="text-muted mb-0">
+                        Backend Boilerplate © <script>document.write(new Date().getFullYear())</script>
+                        <br>
+                        <small>Built with Clean Architecture, Domain-Driven Design, and Hexagonal Architecture</small>
+                    </p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <a href="https://naxa.com.np" target="_blank" class="text-decoration-none text-muted">
+                        <strong>NAXA</strong>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

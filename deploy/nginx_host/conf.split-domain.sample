@@ -1,0 +1,130 @@
+# =============================================================================
+# SCENARIO 1 — Split domain: backend and frontend on separate subdomains
+# =============================================================================
+#
+# Use when:
+#   Frontend and backend are deployed independently (different repos, teams).
+#   Clean CORS separation: api.yourdomain.com vs app.yourdomain.com.
+#   Frontend is a built SPA (dist/) served as static files from this server.
+#
+# Domain layout:
+#   api.yourdomain.com  → Django API + MinIO + admin  (this project)
+#   app.yourdomain.com  → Frontend dist/ (React, Next.js static export, etc.)
+#
+# Setup:
+#   sudo cp conf.split-domain.sample /etc/nginx/sites-available/myproject.conf
+#   sudo ln -s /etc/nginx/sites-available/myproject.conf /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#   sudo certbot --nginx -d api.yourdomain.com -d app.yourdomain.com
+#
+# Required .env entries on the server:
+#   NGINX_EXPOSE_PORT=8883
+#   CORS_ALLOWED_ORIGINS=https://app.yourdomain.com
+#   CSRF_TRUSTED_ORIGINS=https://app.yourdomain.com
+#   MINIO_PUBLIC_ENDPOINT=https://api.yourdomain.com
+#   FRONTEND_URL=https://app.yourdomain.com
+#   LOGIN_URL=https://app.yourdomain.com/login/
+#   RESET_PASSWORD_URL=https://app.yourdomain.com/reset-password/
+#   SET_PASSWORD_URL=https://app.yourdomain.com/set-password
+# =============================================================================
+
+
+# ── BACKEND ──────────────────────────────────────────────────────────────────
+server {
+    listen 80;
+    server_name api.yourdomain.com;
+
+    access_log /var/log/nginx/api.yourdomain.com.access.log;
+    error_log  /var/log/nginx/api.yourdomain.com.error.log;
+
+    # Must be >= NGINX_MAX_BODY_SIZE in .env (default 55m), which in turn must
+    # exceed DOCUMENT_MAX_FILE_SIZE (default 50 MB). This tier cannot be
+    # rendered by envsubst — it lives outside the repo — so it is the one
+    # number nothing checks for you. Too low and large uploads die here with an
+    # HTML 413, before the API can answer with its own JSON error.
+    client_max_body_size 100M;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1000;
+    gzip_types text/plain text/css application/javascript application/x-javascript
+               text/javascript image/x-icon image/svg+xml application/json;
+
+    # Django REST API (/api/v1/...) and Django admin panel (/admin/).
+    # Routed to Docker nginx container → uWSGI process inside Docker.
+    location ~ ^/(api|admin) {
+        proxy_pass         http://127.0.0.1:8883;   # Docker nginx published port (NGINX_EXPOSE_PORT)
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;  # tells Django request.is_secure() → True on HTTPS
+        proxy_redirect     off;
+        proxy_connect_timeout 120;
+        proxy_send_timeout    120;
+        proxy_read_timeout    120;
+    }
+
+    # Catch-all → Docker nginx.
+    #
+    # KEY POINT: do NOT add location blocks for /static/, /<bucket>/, etc. here.
+    # Docker nginx (nginx/default.conf.template) renders MINIO_BUCKET_NAME via
+    # envsubst and routes accordingly. Adding explicit paths in this file breaks
+    # that dynamic routing — rename the bucket in .env and the path here goes
+    # stale, files return 404.
+    #
+    # What Docker nginx handles from this catch-all:
+    #   /<MINIO_BUCKET_NAME>/...         → MinIO container (public + private files)
+    #   /<MINIO_BUCKET_NAME>/console/... → MinIO web console
+    #   /static/...                      → static volume (collectstatic output)
+    #   /                                → Django (uWSGI) — boilerplate landing page
+    location / {
+        proxy_pass         http://127.0.0.1:8883;
+        proxy_http_version 1.1;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_redirect     off;
+        proxy_connect_timeout 120;
+        proxy_send_timeout    120;
+        proxy_read_timeout    120;
+    }
+}
+
+
+# ── FRONTEND ─────────────────────────────────────────────────────────────────
+server {
+    listen 80;
+    server_name app.yourdomain.com;
+
+    access_log /var/log/nginx/app.yourdomain.com.access.log;
+    error_log  /var/log/nginx/app.yourdomain.com.error.log;
+
+    client_max_body_size 10M;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1000;
+    gzip_types text/plain text/css application/javascript application/x-javascript
+               text/javascript image/x-icon image/svg+xml application/json;
+
+    # Absolute path to the frontend build output on the server.
+    # For React/Vite: dist/   For Next.js static export: out/
+    root /srv/Projects/frontend/dist;
+    index index.html;
+
+    # try_files: serve exact file → directory → fallback to index.html.
+    # Fallback is required for client-side routing (React Router, etc.) —
+    # without it, a browser refresh on /dashboard returns 404.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Long-cache for fingerprinted assets (Vite hashes filenames: main.abc123.js).
+    # immutable = browser never revalidates within 1 year.
+    location ~* \.(js|css|woff2?|ttf|eot|svg|png|jpg|jpeg|gif|ico|webp)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+}

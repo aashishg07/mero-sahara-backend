@@ -1,0 +1,149 @@
+# name: Deploy to Server
+
+# # For an ECR-based deploy instead, see deploy-ecr-sample.yml (kept as a
+# # reference, not wired into this pipeline).
+# on:
+#   push:
+#     branches:
+#       - develop
+#       - staging
+#       - master
+#   workflow_dispatch:
+
+# jobs:
+#   # develop/staging/master: no ECR, no build workflow — git pull + docker
+#   # compose directly on each branch's VM, over the shared jump host. All
+#   # three jobs are the same shape; only the `env:` block differs per branch.
+#   #
+#   # PER-PROJECT / PER-FORK: every value that changes when this boilerplate is
+#   # forked, or when a branch's VM moves to a different host, lives in that
+#   # job's `env:` block — nowhere else. Edit SERVER_IP and PROJECT_DIR there.
+#   deploy-dev:
+#     name: Deploy develop via jump host
+#     runs-on: self-hosted
+#     timeout-minutes: 60
+#     if: (github.event_name == 'push' && github.ref_name == 'develop') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'develop')
+#     env:
+#       SERVER_IP: 10.10.0.5          # Dev VM. Change to move dev to a different VM.
+#       SERVER_USERNAME: ubuntu        # Login user on SERVER_IP.
+#       JUMP_HOST_IP: 203.78.165.94    # Public IP of the Proxmox jump host — VMs on
+#                                       # the 10.10.x.x network aren't reachable directly.
+#       JUMP_HOST_USER: ubuntu         # Login user on the jump host.
+#       JUMP_HOST_PORT: 2345           # SSH port the jump host listens on.
+#       PROJECT_DIR: /srv/Projects/<repo-name>  # Where this repo is `git clone`d on SERVER_IP.
+#     steps:
+#       - name: Deploy via Jump Host (Develop)
+#         # appleboy/ssh-action: opens an SSH connection (optionally hopping
+#         # through `proxy_*`, a second SSH connection to a bastion/jump host)
+#         # and runs `script` on the remote machine's shell.
+#         uses: appleboy/ssh-action@v1.2.5
+#         with:
+#           # --- target VM (SERVER_IP), the machine `script` actually runs on ---
+#           host: ${{ env.SERVER_IP }}
+#           username: ${{ env.SERVER_USERNAME }}
+#           # Private key matching a public key already in SERVER_IP's
+#           # ~/.ssh/authorized_keys for SERVER_USERNAME. Stored as a repo/org
+#           # secret named SSH_PRIVATE_KEY (Settings → Secrets and variables →
+#           # Actions). Same key is reused for every VM in this file — split it
+#           # into per-VM secrets if a fork gives each VM its own key.
+#           key: ${{ secrets.SSH_PRIVATE_KEY }}
+#           # --- jump host (JUMP_HOST_IP), the bastion the action hops through
+#           #     before it can reach SERVER_IP on the private 10.10.x.x network ---
+#           proxy_host: ${{ env.JUMP_HOST_IP }}
+#           proxy_port: ${{ env.JUMP_HOST_PORT }}
+#           proxy_username: ${{ env.JUMP_HOST_USER }}
+#           # Private key matching a public key in the jump host's
+#           # ~/.ssh/authorized_keys. Stored as repo/org secret JUMP_HOST_SSH_KEY
+#           # — deliberately separate from SSH_PRIVATE_KEY since the jump host
+#           # and the target VM are different machines with different keys.
+#           proxy_key: ${{ secrets.JUMP_HOST_SSH_KEY }}
+#           # Runs on SERVER_IP (not the jump host, not the runner) once both
+#           # SSH hops succeed. `docker compose` here is the v2 CLI (a `docker`
+#           # subcommand, space-separated) — not the old standalone
+#           # `docker-compose` v1 binary. `docker-compose.yml` is just this
+#           # repo's compose filename; it works with either CLI.
+#           script: |
+#             set -e
+#             cd ${{ env.PROJECT_DIR }}
+#             echo "Pulling latest code..."
+#             git pull origin develop
+#             echo "Stopping develop containers..."
+#             docker compose -f docker-compose.yml down
+#             echo "Building and starting develop containers..."
+#             docker compose -f docker-compose.yml up -d --build --force-recreate
+
+#   deploy-staging:
+#     name: Deploy staging via jump host
+#     runs-on: self-hosted
+#     timeout-minutes: 60
+#     if: (github.event_name == 'push' && github.ref_name == 'staging') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'staging')
+#     env:
+#       SERVER_IP: 10.10.4.132         # Staging VM. Change to move staging to a different VM.
+#       SERVER_USERNAME: ubuntu
+#       JUMP_HOST_IP: 203.78.165.94
+#       JUMP_HOST_USER: ubuntu
+#       JUMP_HOST_PORT: 2345
+#       PROJECT_DIR: /srv/Projects/<repo-name>  # Where this repo is `git clone`d on SERVER_IP.
+#     steps:
+#       - name: Deploy via Jump Host (Staging)
+#         uses: appleboy/ssh-action@v1.2.5
+#         with:
+#           host: ${{ env.SERVER_IP }}
+#           username: ${{ env.SERVER_USERNAME }}
+#           key: ${{ secrets.SSH_PRIVATE_KEY }}
+#           proxy_host: ${{ env.JUMP_HOST_IP }}
+#           proxy_port: ${{ env.JUMP_HOST_PORT }}
+#           proxy_username: ${{ env.JUMP_HOST_USER }}
+#           proxy_key: ${{ secrets.JUMP_HOST_SSH_KEY }}
+#           script: |
+#             set -e
+#             cd ${{ env.PROJECT_DIR }}
+#             echo "Pulling latest code..."
+#             git pull origin staging
+#             echo "Stopping staging containers..."
+#             docker compose -f docker-compose.yml down
+#             echo "Building and starting staging containers..."
+#             docker compose -f docker-compose.yml up -d --build --force-recreate
+
+#   deploy-master:
+#     name: Deploy master via jump host
+#     runs-on: self-hosted
+#     timeout-minutes: 60
+#     if: (github.event_name == 'push' && github.ref_name == 'master') || (github.event_name == 'workflow_dispatch' && github.ref_name == 'master')
+#     env:
+#       # TODO(per-project): set the real prod VM. Unlike dev/staging (shared
+#       # NAXA VM pool), prod is a per-client VM/network — see
+#       # devops/server-access/prod-access.md. Not filled in on purpose.
+#       SERVER_IP: ""
+#       SERVER_USERNAME: ubuntu
+#       JUMP_HOST_IP: 203.78.165.94    # Delete proxy_* below if prod has a public IP with no jump host.
+#       JUMP_HOST_USER: ubuntu
+#       JUMP_HOST_PORT: 2345
+#       PROJECT_DIR: /srv/Projects/<repo-name>
+#     steps:
+#       - name: Check SERVER_IP is set
+#         run: |
+#           if [[ -z "${{ env.SERVER_IP }}" ]]; then
+#             echo "::error::SERVER_IP is unset for master — fill it in .github/workflows/deploy.yml."
+#             exit 1
+#           fi
+
+#       - name: Deploy via Jump Host (Master)
+#         uses: appleboy/ssh-action@v1.2.5
+#         with:
+#           host: ${{ env.SERVER_IP }}
+#           username: ${{ env.SERVER_USERNAME }}
+#           key: ${{ secrets.SSH_PRIVATE_KEY }}
+#           proxy_host: ${{ env.JUMP_HOST_IP }}
+#           proxy_port: ${{ env.JUMP_HOST_PORT }}
+#           proxy_username: ${{ env.JUMP_HOST_USER }}
+#           proxy_key: ${{ secrets.JUMP_HOST_SSH_KEY }}
+#           script: |
+#             set -e
+#             cd ${{ env.PROJECT_DIR }}
+#             echo "Pulling latest code..."
+#             git pull origin master
+#             echo "Stopping master containers..."
+#             docker compose -f docker-compose.yml down
+#             echo "Building and starting master containers..."
+#             docker compose -f docker-compose.yml up -d --build --force-recreate

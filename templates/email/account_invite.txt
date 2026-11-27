@@ -1,0 +1,20 @@
+Hello {{ user_title }},
+
+{% if inviter_name %}{{ inviter_name }} created an account for you on {{ app_name }}.{% else %}An account has been created for you on {{ app_name }}.{% endif %}
+Choose a password to activate it and sign in.
+
+Your username is: {{ username }}
+
+Set your password here:
+
+{{ set_password_link }}
+
+This link expires in {{ expiry_minutes }} minutes and can only be used once.
+If it expires, use "Forgot password" on the sign-in page to get a new one.
+
+Nobody else knows this password - not even the administrator who created the
+account. Choose something only you know.
+
+--
+{{ org_name }}
+(c) {{ current_year }} {{ org_name }}. All rights reserved.

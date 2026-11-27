@@ -1,0 +1,95 @@
+{% comment %}
+Shared shell for every transactional email.
+
+Per-project branding comes from get_email_branding_context() (env-driven:
+APP_NAME, ORG_NAME, APP_LOGO_URL, PRIMARY_COLOR, BUTTON_COLOR), so forking
+this boilerplate means editing .env, not these templates.
+
+Child templates override:
+  title      — the coloured header line
+  preheader  — inbox preview text (hidden in the body)
+  content    — the message
+  footer_note — optional line above the copyright
+
+Deliberately NOT wrapped in {% autoescape off %}. The previous templates
+were, which meant any variable — including a username — rendered as raw
+HTML straight into the message. Use {{ var|safe }} on the rare value that
+genuinely needs markup instead of disabling escaping wholesale.
+
+Table-based layout with inline styles on purpose: that is what survives
+Outlook and Gmail. Do not refactor to divs/classes.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  </head>
+  <body style="margin:0; padding:0; background-color:#f4f5f7;">
+    <!-- Inbox preview line: shown in the list view, hidden in the body. -->
+    <div style="display:none; max-height:0; overflow:hidden; opacity:0;">
+      {% block preheader %}{% endblock %}
+    </div>
+
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      style="background-color:#f4f5f7; padding:32px 16px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+    >
+      <tr>
+        <td align="center">
+          <table
+            role="presentation"
+            width="560"
+            cellpadding="0"
+            cellspacing="0"
+            style="width:100%; max-width:560px; background-color:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(16,24,40,0.1),0 1px 2px rgba(16,24,40,0.06);"
+          >
+            <!-- Header -->
+            <tr>
+              <td
+                style="background-color:{{ primary_color }}; padding:28px 32px; text-align:center;"
+              >
+                {% if logo_url %}
+                  <img
+                    src="{{ logo_url }}"
+                    alt="{{ app_name }}"
+                    height="40"
+                    style="display:block; margin:0 auto 14px auto; max-height:40px; border:0;"
+                  />
+                {% endif %}
+                <h1
+                  style="margin:0; font-size:19px; line-height:1.4; font-weight:600; color:#ffffff;"
+                >
+                  {% block header %}{{ app_name }}{% endblock %}
+                </h1>
+              </td>
+            </tr>
+
+            <!-- Body -->
+            <tr>
+              <td
+                style="padding:32px; color:#344054; font-size:15px; line-height:1.65;"
+              >
+                {% block content %}{% endblock %}
+              </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+              <td
+                style="background-color:#fafafa; border-top:1px solid #eaecf0; padding:20px 32px; text-align:center; font-size:12px; line-height:1.6; color:#98a2b3;"
+              >
+                {% block footer_note %}{% endblock %}
+                &copy; {{ current_year }} {{ org_name }}. All rights reserved.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

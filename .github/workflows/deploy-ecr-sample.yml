@@ -1,0 +1,44 @@
+# name: Deploy to Server (ECR sample — not wired in)
+
+# # SAMPLE ONLY. Not triggered by push — manual dispatch only, so it never runs
+# # as part of the develop/staging/master pipeline in deploy.yml. Copy this
+# # job into deploy.yml (and wire build.yml back to push triggers) for a
+# # project that pushes images to ECR instead of building in place on the VM.
+# on:
+#   workflow_dispatch:
+
+# env:
+#   ECR_REGISTRY: 685797548389.dkr.ecr.ap-south-1.amazonaws.com
+#   ECR_REPOSITORY: naxa-backend-boilerplate
+#   AWS_REGION: ap-south-1
+#   PHASE_HOST: https://phase.naxa.com.np
+
+# jobs:
+#   deploy-ecr-sample:
+#     name: Deploy via ECR (sample)
+#     runs-on: self-hosted
+#     steps:
+#       - name: Checkout Code
+#         uses: actions/checkout@v3
+
+#       - name: Deploy to VM
+#         uses: naxa-developers/gh-workflows/.github/actions/deploy_to_vm@master
+#         with:
+#           BRANCH_NAME: ${{ github.ref_name }}
+#           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+#           ECR_REGISTRY: ${{ env.ECR_REGISTRY }}
+#           ECR_REPOSITORY: ${{ env.ECR_REPOSITORY }}
+#           AWS_REGION: ${{ env.AWS_REGION }}
+#           AWS_ACCESS_KEY_ID: ${{ secrets.NAXA_AWS_ACCESS_KEY_ID }}
+#           AWS_SECRET_ACCESS_KEY: ${{ secrets.NAXA_AWS_SECRET_ACCESS_KEY }}
+#           # PER-PROJECT: replace with the real target VM IP.
+#           DEPLOYMENT_SERVER_IP: 10.10.0.5
+#           DEPLOYMENT_SERVER_USERNAME: ubuntu
+#           PHASE_SERVICE_TOKEN: ${{ secrets.PHASE_SERVICE_TOKEN }}
+#           PHASE_APP_ID: ${{ secrets.PHASE_APP_ID }}
+#           PHASE_HOST: ${{ env.PHASE_HOST }}
+#           PHASE_ENV: ${{ github.ref_name }}
+#           SERVER_TYPE: proxmox
+#           JUMP_HOST_IP: 203.78.165.94
+#           JUMP_HOST_USER: ubuntu
+#           JUMP_HOST_PORT: 2345

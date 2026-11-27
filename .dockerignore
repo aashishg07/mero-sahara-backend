@@ -1,0 +1,65 @@
+# Secrets — NEVER bake into image (root only — deploy/env/*.sample stay)
+/.env
+/.env.*
+uwsgi/uwsgi.stats.sock
+
+# VCS / CI — not needed at runtime
+.git
+.github
+
+# Virtual envs
+venv/
+DockerData/
+DockerData
+
+# Postgresql
+postgres_data
+./postgres_data
+postgres_data/
+
+#minio
+DockerData/minio_data
+minio_data
+./minio_data
+minio_data/
+
+#redis
+_redis_data
+redis
+
+# deploy folder — only dependencies/ needed in build context (Dockerfile COPYs from it)
+deploy/docker
+deploy/uwsgi
+deploy/env
+deploy/backup
+deploy/nginx_host
+deploy/README.md
+
+#Container
+nginx
+frontend_app
+sock
+logs
+static
+media
+redis
+_redis_data
+mongodb_data
+logs
+
+# Archives and dumps
+*.zip
+*.tar
+*.tar.gz
+*.tar.bz2
+*.tar.xz
+*.tgz
+*.gz
+*.bz2
+*.xz
+*.rar
+*.7z
+*.dump
+*.sql.gz
+*.pg_dump
+*.backup
