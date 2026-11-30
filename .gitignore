@@ -263,3 +263,6 @@ reviews/
 
 # agent-browser artifacts (screenshots, snapshots, traces, scratch scripts)
 .agent-browser/
+
+# Local credentials (Firebase service account, etc.) — never commit
+secrets/

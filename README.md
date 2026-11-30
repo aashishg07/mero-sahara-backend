@@ -1,3 +1,37 @@
+# Mero Sahara — backend
+
+Service-coordination platform that connects families with verified local assistants for their parents
+(Kathmandu Valley first). Django 5 + DRF + PostgreSQL/PostGIS + Celery/Redis + S3-compatible storage,
+as a **modular monolith** (SRS §3).
+
+- **Frontend contract:** [docs/FRONTEND_INTEGRATION.md](docs/FRONTEND_INTEGRATION.md) (Flutter apps + React admin)
+- **Domain code:** `apps/` — one Django app per SRS domain (`accounts, families, parents, invitations,
+  assistants, services, service_requests, assignments, tasks, attendance, expenses, compensation,
+  invoices, payments, notifications, reviews, support, emergencies, reports, audit`). Each has
+  `models.py`, `usecases.py` (business rules + transactions), `serializers.py`, `views.py` (thin), `urls.py`.
+- **Template foundation** (auth plumbing, RBAC, storage, exception handling, health checks, Docker) is the
+  original boilerplate documented below and in `docs/`.
+
+```bash
+docker compose up -d                              # db, redis, minio, web, worker, beat
+docker compose exec web python manage.py migrate  # also seeds the six admin roles
+docker compose exec web python manage.py seed_catalog          # areas, categories, services, expense categories
+docker compose exec web python manage.py create_staff --email you@example.com --name "You" --role "Super Administrator"
+docker compose exec web pip install -r requirements-dev.txt && docker compose exec web pytest apps
+```
+
+Business rules that are enforced in code **and** (where it matters) by database constraints — see the tests in
+`apps/tests/`: one active task per assistant (partial unique index + row locks), server-side work time, break
+time excluded, customer invoice and assistant compensation fully independent, compensation payable the moment
+hours are approved, payment success only ever set after server-side provider verification (idempotent,
+replay-safe), family/parent isolation (other families get 404), immutable audit log.
+
+Open business decisions from SRS §15 are **settings, not code** (`/api/v1/admin/settings/platform/`):
+tax, rounding/minimum billable time, who confirms hours, invoice due period. The payment gateway and the SMS/push
+providers are pluggable (`apps/payments/providers.py`, `apps/notifications/channels.py`).
+
+---
+
 # 🚀 Django Backend Boilerplate
 
 > Production-ready Django REST API boilerplate with Clean Architecture, advanced RBAC, JWT authentication, and modern development practices.

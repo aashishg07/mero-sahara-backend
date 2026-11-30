@@ -34,3 +34,16 @@ os.environ["DEBUG"] = "False"
 os.environ.setdefault("ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
 
 from config.settings import *  # noqa: E402, F403
+
+# Run Celery tasks inline and never talk to the broker from a test.
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_TASK_EAGER_PROPAGATES = True
+SMS_BACKEND = "locmem"
+PUSH_BACKEND = "locmem"
+OTP_RESEND_COOLDOWN_SECONDS = 0
+PAYMENT_PROVIDERS = ["bank_transfer", "mock"]
+PAYMENT_WEBHOOK_SECRET = "test-secret"
+MOCK_PAYMENT_OUTCOME = "succeeded"
+
+# Fast hashing for tests only — real passwords use the default PBKDF2 hasher.
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

@@ -1,6 +1,8 @@
 # Deploy
 
 All files needed to run project on dev or production server.
+
+**Mero Sahara on Oracle Cloud (free) with a free DuckDNS domain:** follow [`oracle/README.md`](oracle/README.md) — it uses the files below plus the `oracle/` scripts.
 Nothing here runs directly — copy (or use `scripts/setup.sh` /
 `scripts/setup-local.sh`) to root first.
 

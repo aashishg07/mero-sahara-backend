@@ -1,0 +1,37 @@
+# Oracle Cloud (Ampere A1 / arm64) overrides, layered on top of
+# deploy/docker/docker-compose.prod.build.yml (copied to ./docker-compose.yml):
+#
+#   docker compose -f docker-compose.yml -f deploy/oracle/docker-compose.oracle.yml up -d --build
+#
+# deploy/oracle/deploy-backend.sh runs exactly that.
+
+services:
+  db:
+    # postgis/postgis publishes amd64 only. imresamu/postgis is the
+    # multi-arch build of the same image (amd64 + arm64), same Postgres major.
+    image: imresamu/postgis:15-3.5
+
+  web:
+    volumes:
+      - $PROJECT_DIR/static:/code/static
+      - $PROJECT_DIR/media:/code/media
+      - $PROJECT_DIR/logs/:/logs/
+      - $PROJECT_DIR/secrets:/code/secrets:ro
+
+  worker:
+    # Sends push notifications and the 60/30/10-minute task reminders.
+    volumes:
+      - $PROJECT_DIR/logs/:/logs/
+      - $PROJECT_DIR/media:/code/media
+      - $PROJECT_DIR/secrets:/code/secrets:ro
+
+  beat:
+    volumes:
+      - $PROJECT_DIR/logs/:/logs/
+      - $PROJECT_DIR/secrets:/code/secrets:ro
+
+  nginx:
+    # Only the host nginx (TLS, deploy/oracle/nginx-merosahara.conf) talks to
+    # this container, so bind it to localhost — never expose it publicly.
+    ports: !override
+      - "127.0.0.1:${NGINX_EXPOSE_PORT:-8883}:80"

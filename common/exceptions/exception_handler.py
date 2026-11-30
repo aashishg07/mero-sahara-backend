@@ -68,13 +68,15 @@ def custom_exception_handler(exc, context):
     response = drf_exception_handler(exc, context)
 
     if response is not None:
-        return Response(
-            {
-                "message": extract_error_message(response.data),
-                "code": response.status_code,
-            },
-            status=response.status_code,
-        )
+        body = {
+            "message": extract_error_message(response.data),
+            "code": response.status_code,
+        }
+        # Field-level detail for form validation (additive: `message`/`code`
+        # are unchanged). Lets a client put each error next to its input.
+        if response.status_code == 400 and isinstance(response.data, dict):
+            body["errors"] = response.data
+        return Response(body, status=response.status_code)
 
     # Handle unhandled exceptions
     logger.exception("Unhandled exception", exc_info=exc)

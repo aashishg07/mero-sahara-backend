@@ -59,3 +59,9 @@ uwsgi==2.0.31
 #   geopandas          - was used solely by the geodata load_* management
 #                        commands, which this boilerplate no longer ships.
 #   django-debug-toolbar, django-silk - dev-only, moved to requirements-dev.txt.
+
+# Mero Sahara: PDF invoices/receipts/report export, and Excel report export.
+reportlab==4.5.1  # 5.x requires pillow>=13; the template pins pillow 12.3.0
+openpyxl==3.1.5
+# Push notifications via FCM HTTP v1 (apps/notifications/channels.py)
+google-auth[requests]==2.63.1

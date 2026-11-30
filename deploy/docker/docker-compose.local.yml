@@ -77,7 +77,8 @@ services:
       retries: 5
 
   minio:
-    image: "docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z"
+    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio:latest}
+    user: "0:0"
     command: server /export --console-address ":9090" --address ":9000"
     volumes:
       - ./DockerData/minio_data:/export
@@ -97,13 +98,13 @@ services:
           cpus: "0.1"
           memory: 128M
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      test: ["CMD-SHELL", "mc alias set l http://localhost:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD >/dev/null 2>&1 && mc ready l"]
       interval: 15s
       timeout: 5s
       retries: 5
 
   createbuckets:
-    image: "docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z"
+    image: ${MINIO_MC_IMAGE:-cgr.dev/chainguard/minio-client:latest-dev}
     entrypoint: >
       /bin/sh -c "
       i=0;

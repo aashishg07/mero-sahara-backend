@@ -222,9 +222,9 @@ class TestTaskCrud:
         task = Task.objects.create(name="Ship it", project=project, organization_id=org.id)
         api_client.force_authenticate(user=global_admin)
 
-        assert api_client.get(reverse("task-detail", kwargs={"pk": task.id})).status_code == 200
+        assert api_client.get(reverse("tenancy-task-detail", kwargs={"pk": task.id})).status_code == 200
 
-        deleted = api_client.delete(reverse("task-detail", kwargs={"pk": task.id}))
+        deleted = api_client.delete(reverse("tenancy-task-detail", kwargs={"pk": task.id}))
         assert deleted.status_code == 204
         assert not Task.objects.filter(id=task.id).exists()
 

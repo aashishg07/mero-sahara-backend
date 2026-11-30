@@ -34,9 +34,10 @@ organization_router.register(r"organizations", OrganizationViewSet, basename="or
 project_router = SimpleRouter()
 project_router.register(r"projects", ProjectViewSet, basename="project")
 
-# Only the detail half comes from the router (/tasks/{pk}/).
+# Only the detail half comes from the router (/tenancy-tasks/{pk}/).
 task_router = SimpleRouter()
-task_router.register(r"tasks", TaskViewSet, basename="task")
+# Not "tasks": /api/v1/tasks/ belongs to the Mero Sahara task API (apps/tasks).
+task_router.register(r"tenancy-tasks", TaskViewSet, basename="tenancy-task")
 
 urlpatterns = [
     # Nested and scope-checked: project_id is a real URL kwarg.

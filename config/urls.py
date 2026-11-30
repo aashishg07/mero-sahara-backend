@@ -9,9 +9,33 @@ from rest_framework import permissions
 from common.health import LivenessView, ReadinessView
 from showcase.views import EmailTemplatePreviewView, HomeView, MarkdownDocView, SamplePaginatedView
 
+# Domain apps that expose HTTP routes (kept in one place so adding one is one line).
+DOMAIN_URL_MODULES = [
+    "audit",
+    "accounts",
+    "notifications",
+    "services",
+    "families",
+    "parents",
+    "invitations",
+    "assistants",
+    "service_requests",
+    "tasks",
+    "assignments",
+    "attendance",
+    "expenses",
+    "compensation",
+    "invoices",
+    "payments",
+    "reviews",
+    "support",
+    "emergencies",
+    "reports",
+]
+
 schema_view = get_schema_view(
     openapi.Info(
-        title="My API",
+        title="Mero Sahara API",
         default_version="v1",
         description="API documentation",
     ),
@@ -47,6 +71,8 @@ urlpatterns = [
     path("api/v1/", include("document.adapter.urls.urls")),
     # Site branding + self-signup toggle (DB-backed, runtime-editable)
     path("api/v1/site-info/", include("siteinfo.adapter.urls.urls")),
+    # Mero Sahara domain APIs. Each module owns its own /api/v1/... paths.
+    *[path("api/v1/", include(f"apps.{app}.urls")) for app in DOMAIN_URL_MODULES],
     # Optional app — remove this line, tenancy/, and its RBAC_SCOPE_MODELS
     # entries on a project with no tenancy needs.
     path("api/v1/", include("tenancy.adapter.urls.urls")),

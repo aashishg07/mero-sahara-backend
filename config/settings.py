@@ -105,6 +105,29 @@ INSTALLED_APPS = [
     # geodata/ is deleted on a non-geospatial project. Nothing in user/
     # imports it directly.
     "tenancy.apps.TenancyConfig",
+    # Mero Sahara domain apps (SRS §3.4). Order matters only for migrations'
+    # dependencies, which Django resolves itself.
+    "rest_framework_simplejwt.token_blacklist",
+    "apps.audit.apps.AuditConfig",
+    "apps.accounts.apps.AccountsConfig",
+    "apps.notifications.apps.NotificationsConfig",
+    "apps.reports.apps.ReportsConfig",
+    "apps.emergencies.apps.EmergenciesConfig",
+    "apps.support.apps.SupportConfig",
+    "apps.reviews.apps.ReviewsConfig",
+    "apps.payments.apps.PaymentsConfig",
+    "apps.invoices.apps.InvoicesConfig",
+    "apps.compensation.apps.CompensationConfig",
+    "apps.expenses.apps.ExpensesConfig",
+    "apps.attendance.apps.AttendanceConfig",
+    "apps.assignments.apps.AssignmentsConfig",
+    "apps.tasks.apps.TasksConfig",
+    "apps.service_requests.apps.ServiceRequestsConfig",
+    "apps.assistants.apps.AssistantsConfig",
+    "apps.invitations.apps.InvitationsConfig",
+    "apps.parents.apps.ParentsConfig",
+    "apps.families.apps.FamiliesConfig",
+    "apps.services.apps.ServicesConfig",
 ]
 
 # Profiling/debug tooling — DEBUG only. django-silk exposes request bodies,
@@ -231,7 +254,7 @@ SIMPLE_JWT = {
     "CHECK_USER_IS_ACTIVE": False,
     # Token Rotation Settings
     "ROTATE_REFRESH_TOKENS": False,
-    "BLACKLIST_AFTER_ROTATION": False,
+    "BLACKLIST_AFTER_ROTATION": False,  # rotation is off; logout/revoke blacklist explicitly
     "UPDATE_LAST_LOGIN": False,  # Handled manually in AuthUserUseCase
     # Signing Configuration
     "ALGORITHM": "HS256",
@@ -279,6 +302,8 @@ MIDDLEWARE = [
     # nothing from it) and before MessageMiddleware/everything downstream, so
     # a rejected request never reaches view code.
     "common.middleware.admin_ip_restriction.AdminIPRestrictionMiddleware",
+    # Stamps the caller's IP into a ContextVar so audit.record() can log it.
+    "apps.audit.middleware.AuditContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "corsheaders.middleware.CorsMiddleware",
@@ -742,3 +767,54 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_RESULT_EXPIRES = int(os.environ.get("CELERY_RESULT_EXPIRES", 86400))
+
+
+# =============================================================================
+# Mero Sahara
+# =============================================================================
+# One-time codes (apps/accounts). Hashed at rest; see apps/accounts/usecases.py.
+OTP_TTL_SECONDS = int(os.environ.get("OTP_TTL_SECONDS", 300))
+OTP_RESEND_COOLDOWN_SECONDS = int(os.environ.get("OTP_RESEND_COOLDOWN_SECONDS", 60))
+OTP_MAX_ATTEMPTS = int(os.environ.get("OTP_MAX_ATTEMPTS", 5))
+OTP_MAX_PER_DAY = int(os.environ.get("OTP_MAX_PER_DAY", 10))
+
+# Delivery backends (apps/notifications/channels.py). The SMS gateway and FCM
+# credentials are not chosen yet, so both default to a console logger.
+SMS_BACKEND = os.environ.get("SMS_BACKEND", "console")
+# Firebase Cloud Messaging: a service-account JSON from the Firebase console
+# (Project settings → Service accounts). Kept out of git in secrets/.
+FCM_CREDENTIALS_FILE = os.environ.get(
+    "FCM_CREDENTIALS_FILE", str(BASE_DIR / "secrets" / "firebase-service-account.json")
+)
+# Push defaults to FCM when that file exists, else to the console logger.
+PUSH_BACKEND = os.environ.get(
+    "PUSH_BACKEND", "fcm" if os.path.exists(FCM_CREDENTIALS_FILE) else "console"
+)
+
+# Family invitations (apps/invitations)
+INVITATION_TTL_HOURS = int(os.environ.get("INVITATION_TTL_HOURS", 72))
+# The mobile deep link / web URL an invitation token is appended to.
+INVITATION_LINK_BASE = os.environ.get("INVITATION_LINK_BASE", f"{FRONTEND_URL}/invitations/accept")
+
+# Payments (apps/payments). Comma-separated provider keys enabled in this env.
+PAYMENT_PROVIDERS = [
+    p.strip() for p in os.environ.get("PAYMENT_PROVIDERS", "bank_transfer").split(",") if p.strip()
+]
+PAYMENT_WEBHOOK_SECRET = os.environ.get("PAYMENT_WEBHOOK_SECRET", "")
+
+# Periodic jobs. DatabaseScheduler (above) syncs these into django-celery-beat.
+CELERY_BEAT_SCHEDULE = {
+    "expire-stale-quotations": {
+        "task": "apps.service_requests.tasks.expire_stale_quotations",
+        "schedule": 3600.0,
+    },
+    "mark-overdue-invoices": {
+        "task": "apps.invoices.tasks.mark_overdue_invoices",
+        "schedule": 3600.0,
+    },
+    "reconcile-pending-payments": {
+        "task": "apps.payments.tasks.reconcile_pending_payments",
+        "schedule": 900.0,
+    },
+    "task-start-reminders": {"task": "apps.tasks.tasks.send_task_reminders", "schedule": 60.0},
+}

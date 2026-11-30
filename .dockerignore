@@ -63,3 +63,5 @@ logs
 *.sql.gz
 *.pg_dump
 *.backup
+# Local credentials — mount at runtime, never bake into images
+secrets/

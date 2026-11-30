@@ -219,7 +219,7 @@ class TestNestedEndpointsAreScopeGated:
         )
         api_client.force_authenticate(user=user)
 
-        response = api_client.get(f"/api/v1/tasks/{hierarchy['task_a1'].id}/")
+        response = api_client.get(f"/api/v1/tenancy-tasks/{hierarchy['task_a1'].id}/")
 
         assert response.status_code == 403
 
@@ -233,7 +233,7 @@ class TestNestedEndpointsAreScopeGated:
         )
         api_client.force_authenticate(user=user)
 
-        response = api_client.get(f"/api/v1/tasks/{hierarchy['task_a1'].id}/")
+        response = api_client.get(f"/api/v1/tenancy-tasks/{hierarchy['task_a1'].id}/")
 
         assert response.status_code == 200
 
