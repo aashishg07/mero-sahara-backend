@@ -440,13 +440,27 @@ DATABASES = {
         },
     }
 }
+# Managed Postgres (Neon, Supabase) requires TLS: set DB_SSLMODE=require there.
+# Unset keeps libpq's default, which is what the compose/Oracle stacks rely on.
+if os.environ.get("DB_SSLMODE"):
+    DATABASES["default"]["OPTIONS"]["sslmode"] = os.environ["DB_SSLMODE"]
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": os.environ.get("REDIS_URL", "redis://redis:6379/1"),
+# CACHE_BACKEND=locmem is for single-process hosts with no Redis (the Render
+# free tier, see deploy/render/). It is per-process, so it is only correct when
+# the server runs ONE process (deploy/render/uwsgi.render.ini does) — with
+# several, siteinfo's cache invalidation and OTP throttling would diverge.
+CACHE_BACKEND = os.environ.get("CACHE_BACKEND", "redis")
+if CACHE_BACKEND not in ("redis", "locmem"):
+    raise ImproperlyConfigured(f"CACHE_BACKEND must be 'redis' or 'locmem' — got {CACHE_BACKEND!r}")
+if CACHE_BACKEND == "locmem":
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": os.environ.get("REDIS_URL", "redis://redis:6379/1"),
+        }
     }
-}
 
 # Vector-tile cache TTL, seconds. 30 minutes because federal boundaries are
 # static reference data — the previous 180 disagreed with both the fallback in
@@ -635,6 +649,9 @@ if OBJECT_STORAGE in ("S3", "MINIO"):
         AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID", "root")
         AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY", "root")
         AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME", "invalidBucketName")
+        # S3-compatible providers (Cloudflare R2, Backblaze B2) need their own
+        # endpoint; unset means real AWS S3, as before.
+        AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL") or None
 else:
     STATIC_URL = "/static/"
     STATIC_ROOT = os.path.join(BASE_DIR, "static")
@@ -767,6 +784,10 @@ CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_RESULT_EXPIRES = int(os.environ.get("CELERY_RESULT_EXPIRES", 86400))
+# Run tasks inline in the web process instead of queueing them. Only for hosts
+# with no broker/worker (the Render free tier): emails, OTP SMS, push and
+# thumbnails then run on the request thread. Periodic beat tasks do NOT run.
+CELERY_TASK_ALWAYS_EAGER = os.environ.get("CELERY_TASK_ALWAYS_EAGER", "False") == "True"
 
 
 # =============================================================================

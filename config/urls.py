@@ -1,7 +1,11 @@
+import os
+import re
+
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 from drf_yasg import openapi
 from drf_yasg.views import get_schema_view
 from rest_framework import permissions
@@ -79,6 +83,18 @@ urlpatterns = [
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# static() is a no-op when DEBUG is off. SERVE_MEDIA=True serves local uploads
+# from Django anyway — for test hosts with no nginx/object storage (Render free
+# tier). Not for real production: Django serving files is slow, and on Render
+# the disk is wiped on every restart, so uploads are temporary there.
+if not settings.DEBUG and os.environ.get("SERVE_MEDIA", "False") == "True":
+    urlpatterns += [
+        re_path(
+            rf"^{re.escape(settings.MEDIA_URL.lstrip('/'))}(?P<path>.*)$",
+            serve,
+            {"document_root": settings.MEDIA_ROOT},
+        )
+    ]
 urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
 
 # Profiling + interactive docs are DEBUG-only. silk/ and __debug__/ expose

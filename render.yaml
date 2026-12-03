@@ -1,0 +1,137 @@
+# Render Blueprint — free test deployment of the Mero Sahara backend.
+# Temporary home until the Oracle VM is available (deploy/oracle/).
+# Setup steps and limits: deploy/render/README.md
+#
+# Database is NOT on Render (its free Postgres is deleted after 30 days):
+# use Neon (free, PostGIS supported) and paste its credentials when prompted.
+# `sync: false` values are asked for in the dashboard when the Blueprint is
+# created and are never stored in this file.
+
+services:
+  - type: web
+    name: mero-sahara-backend
+    runtime: docker
+    plan: free
+    region: singapore            # closest Render region to Nepal
+    branch: master
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: /code/deploy/render/start.sh
+    healthCheckPath: /health/
+    autoDeploy: true
+    envVars:
+      # ---- Django ----
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings
+      - key: PROJECT_ENVIRONMENT
+        value: staging
+      - key: TZ
+        value: Asia/Kathmandu
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://mero-sahara-frontend.ashish-gautam-naxa.workers.dev,http://localhost:5173
+      - key: USE_TRUSTED_PROXY
+        value: "True"
+      - key: LOG_LEVEL
+        value: INFO
+
+      # ---- Database (Neon) ----
+      - key: POSTGRES_HOST         # e.g. ep-xxxx.ap-southeast-1.aws.neon.tech (the non-pooler host)
+        sync: false
+      - key: POSTGRES_DB
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: DB_SSLMODE
+        value: require
+      - key: SQL_ENGINE
+        value: django.contrib.gis.db.backends.postgis
+      - key: DB_CONN_MAX_AGE
+        value: "60"                # Neon sleeps when idle; don't hold connections long
+      - key: DB_CONNECT_TIMEOUT
+        value: "15"
+
+      # ---- No Redis / Celery worker on the free tier ----
+      - key: CACHE_BACKEND
+        value: locmem
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "True"
+
+      # ---- Files: local disk, wiped on every restart/sleep (testing only) ----
+      - key: SERVE_MEDIA
+        value: "True"
+      - key: DOCUMENT_MAX_FILE_SIZE
+        value: "10485760"          # 10 MB: uploads run on the request thread here
+      - key: MAX_IMAGE_UPLOAD_SIZE
+        value: "5242880"
+
+      # ---- Auth (same as Oracle) ----
+      - key: AUTH
+        value: jwt
+      - key: ACCESS_TOKEN_EXPIRE
+        value: "900"
+      - key: REFRESH_TOKEN_EXPIRE
+        value: "604800"
+      - key: THROTTLE_USER
+        value: 1000/hour
+      - key: THROTTLE_AUTH
+        value: 5/min
+      - key: THROTTLE_EXPORT
+        value: 60/min
+
+      # ---- Push: upload firebase-service-account.json as a Secret File ----
+      - key: FCM_CREDENTIALS_FILE
+        value: /etc/secrets/firebase-service-account.json
+      - key: SMS_BACKEND
+        value: console             # OTP codes appear in the Render logs
+
+      # ---- Email ----
+      - key: SEND_EMAILS
+        value: "True"
+      - key: EMAIL_HOST
+        value: smtp.gmail.com
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_USE_TLS
+        value: "True"
+      - key: EMAIL_USE_SSL
+        value: "False"
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+
+      # ---- Links in emails ----
+      - key: BACKEND_URL
+        value: https://mero-sahara-backend.onrender.com
+      - key: FRONTEND_URL
+        value: https://mero-sahara-frontend.ashish-gautam-naxa.workers.dev
+      - key: LOGIN_URL
+        value: https://mero-sahara-frontend.ashish-gautam-naxa.workers.dev/login/
+      - key: RESET_PASSWORD_URL
+        value: https://mero-sahara-frontend.ashish-gautam-naxa.workers.dev/reset-password
+      - key: SET_PASSWORD_URL
+        value: https://mero-sahara-frontend.ashish-gautam-naxa.workers.dev/set-password
+
+      # ---- Branding (first migrate only) ----
+      - key: APP_NAME
+        value: Mero Sahara
+      - key: ORG_NAME
+        value: Mero Sahara
+      - key: PRIMARY_COLOR
+        value: "#914F60"
+      - key: BUTTON_COLOR
+        value: "#914F60"
